@@ -1,0 +1,58 @@
+{
+  "info": {
+    "_postman_id": "da52db39-8cc1-4aed-b610-bf27f290cabc",
+    "name": "Covoiturage — Spring Security Basic Auth",
+    "description": "Inscription, validation et accès Basic Auth. Utilise une base locale et un compte conducteur/passager inédit à chaque exécution.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "driverEmail", "value": "" },
+    { "key": "passengerEmail", "value": "" },
+    { "key": "password", "value": "DemoPass123" }
+  ],
+  "item": [
+    {
+      "name": "1 — Inscrire un conducteur (201, sans mot de passe)",
+      "event": [{ "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["pm.collectionVariables.set('driverEmail', `driver.${Date.now()}@example.test`);"] } }, { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('201 Created', () => pm.response.to.have.status(201));", "pm.test('réponse sans mot de passe', () => pm.expect(pm.response.text()).not.to.include(pm.collectionVariables.get('password')));", "pm.test('rôle conducteur', () => pm.expect(pm.response.json().role).to.eql('CONDUCTEUR'));"] } }],
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"nom\": \"Amina\",\n  \"prenom\": \"Idrissi\",\n  \"email\": \"{{driverEmail}}\",\n  \"telephone\": \"0600000000\",\n  \"numeroPermis\": \"PERMIS-{{driverEmail}}\",\n  \"motDePasse\": \"{{password}}\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/auth/register/conducteur" },
+      "response": []
+    },
+    {
+      "name": "2 — Inscrire un passager (201)",
+      "event": [{ "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["pm.collectionVariables.set('passengerEmail', `passenger.${Date.now()}@example.test`);"] } }, { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('201 Created', () => pm.response.to.have.status(201));", "pm.test('rôle passager', () => pm.expect(pm.response.json().role).to.eql('PASSAGER'));", "pm.test('réponse sans mot de passe', () => pm.expect(pm.response.text()).not.to.include(pm.collectionVariables.get('password')));"] } }],
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"nom\": \"Youssef\",\n  \"prenom\": \"Amrani\",\n  \"email\": \"{{passengerEmail}}\",\n  \"telephone\": \"0611111111\",\n  \"motDePasse\": \"{{password}}\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/auth/register/passager" },
+      "response": []
+    },
+    {
+      "name": "3 — Réutiliser l’e-mail conducteur (409)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('409 Conflict', () => pm.response.to.have.status(409));"] } }],
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"nom\": \"Autre\",\n  \"prenom\": \"Compte\",\n  \"email\": \"{{driverEmail}}\",\n  \"motDePasse\": \"{{password}}\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/auth/register/passager" },
+      "response": []
+    },
+    {
+      "name": "4 — Champs obligatoires manquants (400)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('400 Bad Request', () => pm.response.to.have.status(400));"] } }],
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"invalid\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/auth/register/passager" },
+      "response": []
+    },
+    {
+      "name": "5 — GET trajets sans identifiants (401)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('401 Unauthorized', () => pm.response.to.have.status(401));"] } }],
+      "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/trajets" },
+      "response": []
+    },
+    {
+      "name": "6 — GET trajets avec Basic Auth valide (200)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200 OK', () => pm.response.to.have.status(200));"] } }],
+      "request": { "auth": { "type": "basic", "basic": [{ "key": "username", "value": "{{driverEmail}}", "type": "string" }, { "key": "password", "value": "{{password}}", "type": "string" }] }, "method": "GET", "header": [], "url": "{{baseUrl}}/api/trajets" },
+      "response": []
+    },
+    {
+      "name": "7 — GET trajets avec mauvais mot de passe (401)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('401 Unauthorized', () => pm.response.to.have.status(401));"] } }],
+      "request": { "auth": { "type": "basic", "basic": [{ "key": "username", "value": "{{driverEmail}}", "type": "string" }, { "key": "password", "value": "WrongPassword123", "type": "string" }] }, "method": "GET", "header": [], "url": "{{baseUrl}}/api/trajets" },
+      "response": []
+    }
+  ]
+}

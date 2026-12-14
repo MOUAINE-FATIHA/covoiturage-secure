@@ -1,0 +1,86 @@
+databaseChangeLog:
+  - changeSet:
+      id: 5
+      author: covoiturage
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - columnExists:
+                tableName: utilisateurs
+                columnName: actif
+      changes:
+        - addColumn:
+            tableName: utilisateurs
+            columns:
+              - column:
+                  name: actif
+                  type: BOOLEAN
+                  defaultValueBoolean: true
+                  constraints:
+                    nullable: false
+
+  - changeSet:
+      id: 6
+      author: covoiturage
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: refresh_tokens
+      changes:
+        - createTable:
+            tableName: refresh_tokens
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+
+              - column:
+                  name: token_hash
+                  type: VARCHAR(64)
+                  constraints:
+                    nullable: false
+                    unique: true
+
+              - column:
+                  name: utilisateur_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: expires_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: revoked
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: created_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+
+        - addForeignKeyConstraint:
+            baseTableName: refresh_tokens
+            baseColumnNames: utilisateur_id
+            referencedTableName: utilisateurs
+            referencedColumnNames: id
+            constraintName: fk_refresh_token_utilisateur
+
+        - createIndex:
+            tableName: refresh_tokens
+            indexName: idx_refresh_tokens_utilisateur
+            columns:
+              - column:
+                  name: utilisateur_id

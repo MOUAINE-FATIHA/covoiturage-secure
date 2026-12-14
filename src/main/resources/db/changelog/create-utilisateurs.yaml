@@ -1,0 +1,94 @@
+databaseChangeLog:
+  - changeSet:
+      id: 2
+      author: covoiturage
+      validCheckSum: 9:0df7fd515dbf0c6473decc37b01c47d1
+      changes:
+        - createTable:
+            tableName: utilisateurs
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: email
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+                    unique: true
+              - column:
+                  name: mot_de_passe
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: role
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+        - addColumn:
+            tableName: conducteurs
+            columns:
+              - column:
+                  name: utilisateur_id
+                  type: BIGINT
+                  constraints:
+                    unique: true
+                    foreignKeyName: fk_conducteurs_utilisateur
+                    references: utilisateurs(id)
+        - addColumn:
+            tableName: passagers
+            columns:
+              - column:
+                  name: utilisateur_id
+                  type: BIGINT
+                  constraints:
+                    unique: true
+                    foreignKeyName: fk_passagers_utilisateur
+                    references: utilisateurs(id)
+
+  - changeSet:
+      id: 3
+      author: covoiturage
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - columnExists:
+                tableName: conducteurs
+                columnName: utilisateur_id
+      changes:
+        - addColumn:
+            tableName: conducteurs
+            columns:
+              - column:
+                  name: utilisateur_id
+                  type: BIGINT
+                  constraints:
+                    unique: true
+                    foreignKeyName: fk_conducteurs_utilisateur
+                    references: utilisateurs(id)
+
+  - changeSet:
+      id: 4
+      author: covoiturage
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - columnExists:
+                tableName: passagers
+                columnName: utilisateur_id
+      changes:
+        - addColumn:
+            tableName: passagers
+            columns:
+              - column:
+                  name: utilisateur_id
+                  type: BIGINT
+                  constraints:
+                    unique: true
+                    foreignKeyName: fk_passagers_utilisateur
+                    references: utilisateurs(id)

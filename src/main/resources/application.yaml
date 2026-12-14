@@ -1,0 +1,41 @@
+
+spring:
+  application:
+    name: covoiturage
+
+  datasource:
+    url: jdbc:postgresql://localhost:5435/covoiturage_db
+    username: postgres
+    password: postgres
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+
+  liquibase:
+    enabled: true
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+
+server:
+  port: 8080
+
+app:
+  jwt:
+    # Minimum 32 chars for HS256 secret
+    secret: ${JWT_SECRET:change-me-in-prod-change-me-in-prod-32chars}
+    access-expiration-ms: ${JWT_ACCESS_EXPIRATION_MS:900000}      # 15 minutes
+    refresh-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:604800000} # 7 days
+  logstash:
+    host: ${LOGSTASH_HOST:localhost}
+    port: ${LOGSTASH_PORT:5000}
+
+logging:
+  level:
+    root: INFO
+    com.covoiturage: INFO
+    org.springframework.security: INFO

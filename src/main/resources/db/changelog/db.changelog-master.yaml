@@ -1,0 +1,7 @@
+databaseChangeLog:
+  - include:
+      file: db/changelog/create-tables.yaml
+  - include:
+      file: db/changelog/create-utilisateurs.yaml
+  - include:
+      file: db/changelog/add-jwt-refresh-tokens.yaml

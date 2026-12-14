@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="760" font-family="Arial, sans-serif" font-size="13">
+  <style>
+    .box{fill:#fff;stroke:#333;stroke-width:1.2}
+    .title{fill:#eef5ff;stroke:#333;stroke-width:1.2}
+    .name{font-weight:bold;font-size:14px}
+    .muted{fill:#555;font-size:12px}
+    .line{stroke:#333;stroke-width:1.1;fill:none;marker-end:url(#arrow)}
+    .assoc{stroke:#333;stroke-width:1.1;fill:none}
+  </style>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L8,3 L0,6 Z" fill="#333" />
+    </marker>
+  </defs>
+  <text x="550" y="30" text-anchor="middle" font-size="20" font-weight="bold">Covoiturage - Diagramme de classes (JWT / RefreshToken)</text>
+
+  <!-- Utilisateur -->
+  <rect class="title" x="430" y="60" width="240" height="30"/>
+  <rect class="box" x="430" y="90" width="240" height="120"/>
+  <text class="name" x="550" y="80" text-anchor="middle">Utilisateur</text>
+  <text x="440" y="110">id: Long</text>
+  <text x="440" y="128">email: String (unique)</text>
+  <text x="440" y="146">motDePasse: String (BCrypt)</text>
+  <text x="440" y="164">role: Role {CONDUCTEUR,PASSAGER}</text>
+  <text x="440" y="182">actif: boolean</text>
+
+  <!-- RefreshToken -->
+  <rect class="title" x="780" y="60" width="260" height="30"/>
+  <rect class="box" x="780" y="90" width="260" height="130"/>
+  <text class="name" x="910" y="80" text-anchor="middle">RefreshToken</text>
+  <text x="790" y="110">id: Long</text>
+  <text x="790" y="128">tokenHash: String (SHA-256, unique)</text>
+  <text x="790" y="146">expiresAt: Instant</text>
+  <text x="790" y="164">revoked: boolean</text>
+  <text x="790" y="182">createdAt: Instant</text>
+  <text x="790" y="200">utilisateur: Utilisateur</text>
+
+  <!-- Conducteur -->
+  <rect class="title" x="120" y="290" width="240" height="30"/>
+  <rect class="box" x="120" y="320" width="240" height="130"/>
+  <text class="name" x="240" y="310" text-anchor="middle">Conducteur</text>
+  <text x="130" y="340">id: Long</text>
+  <text x="130" y="358">nom, prenom, email, telephone</text>
+  <text x="130" y="376">numeroPermis: String</text>
+  <text x="130" y="394">utilisateur: Utilisateur (1..1)</text>
+  <text x="130" y="412">vehicules: List&lt;Vehicule&gt;</text>
+  <text x="130" y="430">trajets: List&lt;Trajet&gt;</text>
+
+  <!-- Passager -->
+  <rect class="title" x="740" y="290" width="240" height="30"/>
+  <rect class="box" x="740" y="320" width="240" height="110"/>
+  <text class="name" x="860" y="310" text-anchor="middle">Passager</text>
+  <text x="750" y="340">id: Long</text>
+  <text x="750" y="358">nom, prenom, email, telephone</text>
+  <text x="750" y="376">utilisateur: Utilisateur (1..1)</text>
+  <text x="750" y="394">reservations: List&lt;Reservation&gt;</text>
+
+  <!-- Vehicule -->
+  <rect class="title" x="70" y="540" width="240" height="30"/>
+  <rect class="box" x="70" y="570" width="240" height="120"/>
+  <text class="name" x="190" y="560" text-anchor="middle">Vehicule</text>
+  <text x="80" y="590">id: Long</text>
+  <text x="80" y="608">marque, modele, immatriculation</text>
+  <text x="80" y="626">couleur, capacite</text>
+  <text x="80" y="644">conducteur: Conducteur</text>
+
+  <!-- Trajet -->
+  <rect class="title" x="420" y="500" width="260" height="30"/>
+  <rect class="box" x="420" y="530" width="260" height="150"/>
+  <text class="name" x="550" y="520" text-anchor="middle">Trajet</text>
+  <text x="430" y="550">id: Long</text>
+  <text x="430" y="568">placesProposees: int</text>
+  <text x="430" y="586">statut: StatutTrajet</text>
+  <text x="430" y="604">conducteur: Conducteur</text>
+  <text x="430" y="622">vehicule: Vehicule</text>
+  <text x="430" y="640">pointsArret: List&lt;PointArret&gt;</text>
+
+  <!-- PointArret -->
+  <rect class="title" x="420" y="700" width="260" height="0"/>
+  <rect class="box" x="420" y="700" width="260" height="40" fill="#fff"/>
+  <!-- (kept compact below) -->
+
+  <!-- Reservation -->
+  <rect class="title" x="790" y="520" width="260" height="30"/>
+  <rect class="box" x="790" y="550" width="260" height="170"/>
+  <text class="name" x="920" y="540" text-anchor="middle">Reservation</text>
+  <text x="800" y="570">id: Long</text>
+  <text x="800" y="588">nombrePlaces: int</text>
+  <text x="800" y="606">montantTotal: BigDecimal</text>
+  <text x="800" y="624">dateReservation: LocalDateTime</text>
+  <text x="800" y="642">statut: StatutReservation</text>
+  <text x="800" y="660">passager: Passager</text>
+  <text x="800" y="678">trajet: Trajet</text>
+  <text x="800" y="696">pointMontee/pointDescente: PointArret</text>
+
+  <!-- PointArret box proper -->
+  <rect class="title" x="120" y="700" width="240" height="30"/>
+  <rect class="box" x="120" y="730" width="240" height="20"/>
+  <text class="name" x="240" y="720" text-anchor="middle">PointArret</text>
+  <text x="130" y="745" class="muted">ville, ordre, heurePassage, prixDepuisDepart, trajet</text>
+
+  <!-- Relations -->
+  <line class="assoc" x1="670" y1="120" x2="780" y2="120"/>
+  <text x="700" y="112" class="muted">1</text><text x="760" y="112" class="muted">0..*</text>
+  <text x="700" y="140" class="muted">possède</text>
+
+  <line class="assoc" x1="470" y1="210" x2="320" y2="290"/>
+  <text x="390" y="245" class="muted">1</text><text x="330" y="285" class="muted">0..1</text>
+
+  <line class="assoc" x1="630" y1="210" x2="780" y2="290"/>
+  <text x="690" y="245" class="muted">1</text><text x="760" y="285" class="muted">0..1</text>
+
+  <line class="assoc" x1="240" y1="450" x2="190" y2="540"/>
+  <text x="220" y="500" class="muted">1 / 0..*</text>
+
+  <line class="assoc" x1="360" y1="390" x2="450" y2="500"/>
+  <text x="390" y="455" class="muted">1 / 0..*</text>
+
+  <line class="assoc" x1="310" y1="610" x2="420" y2="610"/>
+  <text x="340" y="602" class="muted">1 / 0..*</text>
+
+  <line class="assoc" x1="860" y1="430" x2="900" y2="520"/>
+  <text x="890" y="480" class="muted">1 / 0..*</text>
+
+  <line class="assoc" x1="680" y1="610" x2="790" y2="610"/>
+  <text x="720" y="602" class="muted">1 / 0..*</text>
+
+  <line class="assoc" x1="240" y1="700" x2="420" y2="660"/>
+  <text x="300" y="680" class="muted">trajet 1 / 0..* points</text>
+</svg>

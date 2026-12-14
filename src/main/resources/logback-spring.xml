@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <springProperty scope="context" name="appName" source="spring.application.name" defaultValue="covoiturage"/>
+    <springProperty scope="context" name="logstashHost" source="app.logstash.host" defaultValue="localhost"/>
+    <springProperty scope="context" name="logstashPort" source="app.logstash.port" defaultValue="5000"/>
+
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+            <customFields>{"application":"${appName}"}</customFields>
+            <includeMdcKeyName>utilisateur</includeMdcKeyName>
+            <includeMdcKeyName>role</includeMdcKeyName>
+            <includeMdcKeyName>endpoint</includeMdcKeyName>
+            <includeMdcKeyName>statutHttp</includeMdcKeyName>
+            <includeMdcKeyName>trajetId</includeMdcKeyName>
+            <includeMdcKeyName>reservationId</includeMdcKeyName>
+            <includeMdcKeyName>environnement</includeMdcKeyName>
+        </encoder>
+    </appender>
+
+    <appender name="LOGSTASH" class="net.logstash.logback.appender.LogstashTcpSocketAppender">
+        <destination>${logstashHost}:${logstashPort}</destination>
+        <reconnectionDelay>10 seconds</reconnectionDelay>
+        <connectionTimeout>5 seconds</connectionTimeout>
+        <keepAliveDuration>5 minutes</keepAliveDuration>
+        <writeBufferSize>16384</writeBufferSize>
+        <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+            <customFields>{"application":"${appName}"}</customFields>
+            <includeMdcKeyName>utilisateur</includeMdcKeyName>
+            <includeMdcKeyName>role</includeMdcKeyName>
+            <includeMdcKeyName>endpoint</includeMdcKeyName>
+            <includeMdcKeyName>statutHttp</includeMdcKeyName>
+            <includeMdcKeyName>trajetId</includeMdcKeyName>
+            <includeMdcKeyName>reservationId</includeMdcKeyName>
+            <includeMdcKeyName>environnement</includeMdcKeyName>
+        </encoder>
+    </appender>
+
+    <appender name="ASYNC_LOGSTASH" class="ch.qos.logback.classic.AsyncAppender">
+        <appender-ref ref="LOGSTASH"/>
+        <neverBlock>true</neverBlock>
+        <queueSize>512</queueSize>
+    </appender>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="ASYNC_LOGSTASH"/>
+    </root>
+</configuration>

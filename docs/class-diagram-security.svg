@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="940" viewBox="0 0 1500 940" role="img" aria-labelledby="title desc">
+  <title id="title">Diagramme UML covoiturage et authentification</title>
+  <desc id="desc">Modèle métier du covoiturage avec compte Utilisateur relié au profil Conducteur ou Passager, véhicules, trajets, points d’arrêt et réservations.</desc>
+  <defs><style>
+    .box{fill:#fff;stroke:#31506f;stroke-width:2}.head{fill:#dbeafe;stroke:#31506f;stroke-width:2}.title{font:bold 19px sans-serif;fill:#102a43}.body{font:15px monospace;fill:#243b53}.rel{stroke:#526d82;stroke-width:2;fill:none}.label{font:14px sans-serif;fill:#334e68}.enum{fill:#fef3c7;stroke:#9a6700;stroke-width:2}
+  </style></defs>
+  <!-- Account -->
+  <rect class="head" x="590" y="25" width="320" height="42"/><rect class="box" x="590" y="67" width="320" height="126"/>
+  <text class="title" x="700" y="53">Utilisateur</text><text class="body" x="610" y="96">id: Long</text><text class="body" x="610" y="122">email: String unique</text><text class="body" x="610" y="148">motDePasse: BCrypt</text><text class="body" x="610" y="174">role: Role</text>
+  <rect class="head" x="65" y="230" width="320" height="42"/><rect class="box" x="65" y="272" width="320" height="152"/>
+  <text class="title" x="170" y="258">Conducteur</text><text class="body" x="85" y="302">id: Long</text><text class="body" x="85" y="328">nom, prenom: String</text><text class="body" x="85" y="354">email, telephone</text><text class="body" x="85" y="380">numeroPermis: String</text><text class="body" x="85" y="406">utilisateur: Utilisateur</text>
+  <rect class="head" x="1115" y="230" width="320" height="42"/><rect class="box" x="1115" y="272" width="320" height="152"/>
+  <text class="title" x="1220" y="258">Passager</text><text class="body" x="1135" y="302">id: Long</text><text class="body" x="1135" y="328">nom, prenom: String</text><text class="body" x="1135" y="354">email, telephone</text><text class="body" x="1135" y="380">reservations: List</text><text class="body" x="1135" y="406">utilisateur: Utilisateur</text>
+  <path class="rel" d="M640 193 L350 230"/><path class="rel" d="M860 193 L1150 230"/><text class="label" x="463" y="206">1 — 0..1 (CONDUCTEUR)</text><text class="label" x="900" y="206">1 — 0..1 (PASSAGER)</text>
+  <!-- Main ride model -->
+  <rect class="head" x="65" y="520" width="280" height="42"/><rect class="box" x="65" y="562" width="280" height="128"/>
+  <text class="title" x="160" y="548">Vehicule</text><text class="body" x="85" y="592">id: Long</text><text class="body" x="85" y="618">marque, modele</text><text class="body" x="85" y="644">immatriculation</text><text class="body" x="85" y="670">couleur, capacite</text>
+  <rect class="head" x="425" y="520" width="300" height="42"/><rect class="box" x="425" y="562" width="300" height="128"/>
+  <text class="title" x="535" y="548">Trajet</text><text class="body" x="445" y="592">id: Long</text><text class="body" x="445" y="618">dateDepart: LocalDateTime</text><text class="body" x="445" y="644">placesProposees: int</text><text class="body" x="445" y="670">statut: StatutTrajet</text>
+  <rect class="head" x="815" y="520" width="280" height="42"/><rect class="box" x="815" y="562" width="280" height="128"/>
+  <text class="title" x="900" y="548">PointArret</text><text class="body" x="835" y="592">id: Long</text><text class="body" x="835" y="618">ville, ordre</text><text class="body" x="835" y="644">heurePassage</text><text class="body" x="835" y="670">prixDepuisDepart</text>
+  <rect class="head" x="1170" y="520" width="265" height="42"/><rect class="box" x="1170" y="562" width="265" height="154"/>
+  <text class="title" x="1240" y="548">Reservation</text><text class="body" x="1190" y="592">id: Long</text><text class="body" x="1190" y="618">nombrePlaces: int</text><text class="body" x="1190" y="644">montantTotal</text><text class="body" x="1190" y="670">dateReservation</text><text class="body" x="1190" y="696">statut: StatutReservation</text>
+  <!-- Associations -->
+  <path class="rel" d="M225 424 L205 520"/><text class="label" x="120" y="480">possède 1 — 0..*</text>
+  <path class="rel" d="M345 606 L425 606"/><text class="label" x="350" y="594">utilise 0..* — 1</text>
+  <path class="rel" d="M575 690 L575 762 L950 762 L950 690"/><text class="label" x="700" y="755">contient 1 — 2..*</text>
+  <path class="rel" d="M725 606 L815 606"/><text class="label" x="736" y="594">arrêts</text>
+  <path class="rel" d="M205 424 L205 470 L575 470 L575 520"/><text class="label" x="358" y="462">publie 1 — 0..*</text>
+  <path class="rel" d="M1275 424 L1275 480 L1300 480 L1300 520"/><text class="label" x="1290" y="470">effectue 1 — 0..*</text>
+  <path class="rel" d="M1095 606 L1170 606"/><text class="label" x="1095" y="592">montée / descente</text>
+  <path class="rel" d="M725 650 L760 650 L760 800 L1170 800 L1170 690"/><text class="label" x="850" y="793">concerne 1 — 0..*</text>
+  <!-- Enums -->
+  <rect class="enum" x="425" y="825" width="300" height="92"/><text class="title" x="525" y="851">Role</text><text class="body" x="445" y="879">CONDUCTEUR | PASSAGER</text><text class="label" x="445" y="902">«enumeration»</text>
+  <rect class="enum" x="790" y="825" width="260" height="92"/><text class="title" x="865" y="851">StatutTrajet</text><text class="body" x="810" y="879">PUBLIE, COMPLET, TERMINE, ANNULE</text><text class="label" x="810" y="902">«enumeration»</text>
+  <rect class="enum" x="1110" y="825" width="325" height="92"/><text class="title" x="1190" y="851">StatutReservation</text><text class="body" x="1130" y="879">CONFIRMEE | ANNULEE</text><text class="label" x="1130" y="902">«enumeration»</text>
+  <path class="rel" d="M750 193 L575 193 L575 825"/><text class="label" x="585" y="805">type</text>
+  <path class="rel" d="M725 665 L780 665 L780 825"/><path class="rel" d="M1300 716 L1300 825"/>
+</svg>
