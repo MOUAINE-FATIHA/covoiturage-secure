@@ -146,7 +146,7 @@ public class ReservationServiceImpl implements ReservationService {
     @Override
     public void cancel(Long id) {
         Passager passager = currentPassager();
-        Reservation reservation = reservationRepository.findById(id)
+        Reservation reservation = reservationRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Reservation not found"));
 
         if (!reservation.getPassager().getId().equals(passager.getId())) {

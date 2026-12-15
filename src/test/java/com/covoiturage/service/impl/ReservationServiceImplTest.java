@@ -156,7 +156,7 @@ class ReservationServiceImplTest {
         reservation.setPassager(passenger);
         reservation.setTrajet(journey);
         reservation.setStatut(StatutReservation.CONFIRMEE);
-        when(reservationRepository.findById(8L)).thenReturn(Optional.of(reservation));
+        when(reservationRepository.findByIdForUpdate(8L)).thenReturn(Optional.of(reservation));
 
         assertThrows(BusinessRuleException.class, () -> service.cancel(8L));
         assertEquals(StatutReservation.CONFIRMEE, reservation.getStatut());
@@ -169,7 +169,7 @@ class ReservationServiceImplTest {
         authenticateAs(current);
         Reservation reservation = new Reservation();
         reservation.setPassager(passenger(1L));
-        when(reservationRepository.findById(8L)).thenReturn(Optional.of(reservation));
+        when(reservationRepository.findByIdForUpdate(8L)).thenReturn(Optional.of(reservation));
 
         assertThrows(ForbiddenActionException.class, () -> service.cancel(8L));
     }
@@ -183,7 +183,7 @@ class ReservationServiceImplTest {
         reservation.setPassager(passenger);
         reservation.setTrajet(journey);
         reservation.setStatut(StatutReservation.CONFIRMEE);
-        when(reservationRepository.findById(8L)).thenReturn(Optional.of(reservation));
+        when(reservationRepository.findByIdForUpdate(8L)).thenReturn(Optional.of(reservation));
 
         service.cancel(8L);
 
