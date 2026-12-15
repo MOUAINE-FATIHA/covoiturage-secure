@@ -1,0 +1,54 @@
+databaseChangeLog:
+  - changeSet:
+      id: paiement-1
+      author: fatiha
+      changes:
+        - createTable:
+            tableName: paiements
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: reservation_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: montant
+                  type: NUMERIC(10,2)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: mode
+                  type: VARCHAR(20)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: statut
+                  type: VARCHAR(20)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: date_paiement
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: date_remboursement
+                  type: TIMESTAMP
+
+        - createIndex:
+            tableName: paiements
+            indexName: idx_paiements_reservation
+            columns:
+              - column:
+                  name: reservation_id
+        # "index unique" un seul paiement paye par reserv , meme si deux request arrivent en meme temps
+        - sql:
+            dbms: postgresql
+            sql: CREATE UNIQUE INDEX uk_paiements_reservation_paye ON paiements (reservation_id) WHERE statut = 'PAYE'
