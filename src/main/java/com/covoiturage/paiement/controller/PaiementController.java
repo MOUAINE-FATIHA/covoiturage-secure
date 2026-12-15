@@ -6,6 +6,9 @@ import com.covoiturage.paiement.service.PaiementService;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -32,6 +35,21 @@ public class PaiementController {
     public PaiementResponse payer(@Valid @RequestBody PaiementRequest request) {
         return paiementService.payer(new com.covoiturage.dto.PaiementRequest(
                 request.reservationId(), request.mode()));
+    }
+
+    @GetMapping("/{id}")
+    public PaiementResponse trouver(@PathVariable Long id) {
+        return paiementService.trouver(id);
+    }
+
+    @GetMapping("/mes-paiements")
+    public Page<PaiementResponse> mesPaiements(Pageable pageable) {
+        return paiementService.mesPaiements(pageable);
+    }
+
+    @PostMapping("/{id}/remboursement")
+    public PaiementResponse rembourserPaiement(@PathVariable Long id) {
+        return paiementService.rembourserPaiement(id);
     }
 
     @PatchMapping("/reservations/{reservationId}/rembourser")

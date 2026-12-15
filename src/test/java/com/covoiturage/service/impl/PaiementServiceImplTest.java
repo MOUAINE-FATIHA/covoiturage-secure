@@ -23,9 +23,11 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.data.domain.PageRequest;
 
 import java.math.BigDecimal;
 import java.util.Optional;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -147,5 +149,42 @@ class PaiementServiceImplTest {
         when(paiementRepository.findByReservationIdAndStatut(10L, StatutPaiement.PAYE))
                 .thenReturn(Optional.empty());
         assertThrows(BusinessRuleException.class, () -> service.rembourser(10L));
+    }
+
+    @Test
+    void refusesToReadAnotherPassengersPayment() {
+        Passager current = passenger(5L);
+        authenticateAs(Role.PASSAGER, current);
+        Paiement payment = new Paiement(9L, new BigDecimal("84.75"), ModePaiement.CARTE);
+        when(paiementRepository.findById(20L)).thenReturn(Optional.of(payment));
+        when(reservationRepository.findById(9L))
+                .thenReturn(Optional.of(reservation(9L, passenger(6L), StatutReservation.CONFIRMEE)));
+
+        assertThrows(ForbiddenActionException.class, () -> service.trouver(20L));
+    }
+
+    @Test
+    void returnsEmptyPageWhenPassengerHasNoReservations() {
+        Passager current = passenger(5L);
+        authenticateAs(Role.PASSAGER, current);
+        when(reservationRepository.findByPassager_Id(5L)).thenReturn(List.of());
+
+        assertTrue(service.mesPaiements(PageRequest.of(0, 10)).isEmpty());
+        verifyNoInteractions(paiementRepository);
+    }
+
+    @Test
+    void refundsOnlyThePaymentRequested() {
+        Passager current = passenger(5L);
+        authenticateAs(Role.PASSAGER, current);
+        Paiement payment = new Paiement(9L, new BigDecimal("84.75"), ModePaiement.CARTE);
+        payment.rembourser();
+        when(paiementRepository.findReservationIdById(20L)).thenReturn(Optional.of(9L));
+        when(reservationRepository.findByIdForUpdate(9L))
+                .thenReturn(Optional.of(reservation(9L, current, StatutReservation.ANNULEE)));
+        when(paiementRepository.findByIdForUpdate(20L)).thenReturn(Optional.of(payment));
+
+        assertThrows(BusinessRuleException.class, () -> service.rembourserPaiement(20L));
+        verify(paiementRepository, never()).findByReservationIdAndStatut(any(), any());
     }
 }

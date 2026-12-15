@@ -18,7 +18,10 @@ import com.covoiturage.security.AuthenticatedUser;
 import com.covoiturage.security.SecurityUtils;
 import com.covoiturage.paiement.service.PaiementService;
 import org.springframework.stereotype.Service;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.List;
 
 @Service
 @Transactional
@@ -74,6 +77,47 @@ public class PaiementServiceImpl implements PaiementService {
         Paiement paiement = paiementRepository
                 .findByReservationIdAndStatut(reservationId, StatutPaiement.PAYE)
                 .orElseThrow(() -> new BusinessRuleException("No paid payment exists for this reservation"));
+        paiement.rembourser();
+        return toResponse(paiement);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PaiementResponse trouver(Long id) {
+        Passager passager = currentPassager();
+        Paiement paiement = paiementRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Paiement introuvable"));
+        Reservation reservation = reservationRepository.findById(paiement.getReservationId())
+                .orElseThrow(() -> new ResourceNotFoundException("Reservation not found"));
+        verifyOwner(reservation, passager);
+        return toResponse(paiement);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<PaiementResponse> mesPaiements(Pageable pageable) {
+        Passager passager = currentPassager();
+        List<Long> reservationIds = reservationRepository.findByPassager_Id(passager.getId())
+                .stream().map(Reservation::getId).toList();
+        if (reservationIds.isEmpty()) {
+            return Page.empty(pageable);
+        }
+        return paiementRepository.findByReservationIdIn(reservationIds, pageable).map(this::toResponse);
+    }
+
+    @Override
+    public PaiementResponse rembourserPaiement(Long id) {
+        Passager passager = currentPassager();
+        Long reservationId = paiementRepository.findReservationIdById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Paiement introuvable"));
+        Reservation reservation = reservationRepository.findByIdForUpdate(reservationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Reservation not found"));
+        verifyOwner(reservation, passager);
+        if (reservation.getStatut() != StatutReservation.ANNULEE) {
+            throw new BusinessRuleException("Only a cancelled reservation can be refunded");
+        }
+        Paiement paiement = paiementRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Paiement introuvable"));
         paiement.rembourser();
         return toResponse(paiement);
     }
