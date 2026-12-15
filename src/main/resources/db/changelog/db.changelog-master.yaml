@@ -5,3 +5,5 @@ databaseChangeLog:
       file: db/changelog/create-utilisateurs.yaml
   - include:
       file: db/changelog/add-jwt-refresh-tokens.yaml
+  - include:
+      file: db/changelog/create-paiements.yaml
