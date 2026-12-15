@@ -26,7 +26,7 @@ server:
 
 app:
   jwt:
-    # Minimum 32 chars for HS256 secret
+
     secret: ${JWT_SECRET:change-me-in-prod-change-me-in-prod-32chars}
     access-expiration-ms: ${JWT_ACCESS_EXPIRATION_MS:900000}      # 15 minutes
     refresh-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:604800000} # 7 days
