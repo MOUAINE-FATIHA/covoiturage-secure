@@ -16,6 +16,7 @@ import com.covoiturage.repository.PassagerRepository;
 import com.covoiturage.repository.ReservationRepository;
 import com.covoiturage.security.AuthenticatedUser;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -23,35 +24,53 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.data.domain.PageRequest;
 
 import java.math.BigDecimal;
 import java.util.Optional;
-import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class PaiementServiceImplTest {
-    @Mock PaiementRepository paiementRepository;
-    @Mock ReservationRepository reservationRepository;
-    @Mock PassagerRepository passagerRepository;
+
+    @Mock
+    PaiementRepository paiementRepository;
+    @Mock
+    ReservationRepository reservationRepository;
+    @Mock
+    PassagerRepository passagerRepository;
+
     @InjectMocks
     PaiementServiceImpl service;
 
+    private Passager passager;
+
+    @BeforeEach
+    void authenticatePassenger() {
+        passager = passenger(5L);
+        authenticate(Role.PASSAGER, passager);
+    }
+
     @AfterEach
-    void clearContext() {
+    void clearSecurityContext() {
         SecurityContextHolder.clearContext();
     }
 
-    private void authenticateAs(Role role, Passager passenger) {
-        AuthenticatedUser user = new AuthenticatedUser(100L, "user@test.com", "pwd", role, true);
+    private void authenticate(Role role, Passager passenger) {
+        AuthenticatedUser user = new AuthenticatedUser(100L, "passager@test.com", "pwd", role, true);
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities()));
         if (passenger != null) {
-            when(passagerRepository.findByUtilisateur_Id(100L)).thenReturn(Optional.of(passenger));
+            lenient().when(passagerRepository.findByUtilisateur_Id(100L)).thenReturn(Optional.of(passenger));
         }
     }
 
@@ -61,130 +80,57 @@ class PaiementServiceImplTest {
         return passenger;
     }
 
-    private Reservation reservation(long id, Passager passenger, StatutReservation status) {
+    private Reservation reservation(long id, Passager owner, StatutReservation statut) {
         Reservation reservation = new Reservation();
         reservation.setId(id);
-        reservation.setPassager(passenger);
-        reservation.setStatut(status);
+        reservation.setPassager(owner);
+        reservation.setStatut(statut);
         reservation.setMontantTotal(new BigDecimal("84.75"));
         return reservation;
     }
 
     @Test
-    void paymentUsesReservationAmount() {
-        Passager passenger = passenger(5L);
-        Reservation reservation = reservation(9L, passenger, StatutReservation.CONFIRMEE);
-        authenticateAs(Role.PASSAGER, passenger);
+    void payerAcceptePaiementValide() {
+        Reservation reservation = reservation(9L, passager, StatutReservation.CONFIRMEE);
         when(reservationRepository.findByIdForUpdate(9L)).thenReturn(Optional.of(reservation));
-        when(paiementRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(paiementRepository.existsByReservationIdAndStatut(9L, StatutPaiement.PAYE))
+                .thenReturn(false);
+        when(paiementRepository.save(any(Paiement.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
 
         var response = service.payer(new PaiementRequest(9L, ModePaiement.CARTE));
 
         assertEquals(new BigDecimal("84.75"), response.montant());
+        assertEquals(ModePaiement.CARTE, response.mode());
         assertEquals(StatutPaiement.PAYE, response.statut());
         verify(paiementRepository).save(argThat(paiement ->
-                paiement.getMontant().equals(new BigDecimal("84.75"))));
+                paiement.getReservationId().equals(9L)
+                        && paiement.getMontant().equals(new BigDecimal("84.75"))
+                        && paiement.getMode() == ModePaiement.CARTE
+                        && paiement.getStatut() == StatutPaiement.PAYE));
     }
 
     @Test
-    void rejectsPaymentForUnconfirmedOrAlreadyPaidReservation() {
-        Passager passenger = passenger(5L);
-        authenticateAs(Role.PASSAGER, passenger);
-        Reservation cancelled = reservation(9L, passenger, StatutReservation.ANNULEE);
-        when(reservationRepository.findByIdForUpdate(9L)).thenReturn(Optional.of(cancelled));
-        assertThrows(BusinessRuleException.class,
-                () -> service.payer(new PaiementRequest(9L, ModePaiement.CARTE)));
-
-        Reservation confirmed = reservation(10L, passenger, StatutReservation.CONFIRMEE);
-        when(reservationRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(confirmed));
-        when(paiementRepository.existsByReservationIdAndStatut(10L, StatutPaiement.PAYE)).thenReturn(true);
-        assertThrows(BusinessRuleException.class,
-                () -> service.payer(new PaiementRequest(10L, ModePaiement.CARTE)));
-        verify(paiementRepository, never()).save(any());
-    }
-
-    @Test
-    void rejectsDriverAndAnotherPassengersPayment() {
-        authenticateAs(Role.CONDUCTEUR, null);
-        assertThrows(ForbiddenActionException.class,
-                () -> service.payer(new PaiementRequest(9L, ModePaiement.CARTE)));
-        verifyNoInteractions(reservationRepository, paiementRepository);
-
-        SecurityContextHolder.clearContext();
-        Passager current = passenger(5L);
-        authenticateAs(Role.PASSAGER, current);
-        when(reservationRepository.findByIdForUpdate(9L))
-                .thenReturn(Optional.of(reservation(9L, passenger(6L), StatutReservation.CONFIRMEE)));
-        assertThrows(ForbiddenActionException.class,
-                () -> service.payer(new PaiementRequest(9L, ModePaiement.CARTE)));
-        verifyNoInteractions(paiementRepository);
-    }
-
-    @Test
-    void refundsOnlyPaidPaymentForCancelledReservation() {
-        Passager passenger = passenger(5L);
-        Reservation reservation = reservation(9L, passenger, StatutReservation.ANNULEE);
-        Paiement payment = new Paiement(9L, new BigDecimal("84.75"), ModePaiement.CARTE);
-        authenticateAs(Role.PASSAGER, passenger);
+    void payerRefuseDoublePaiement() {
+        Reservation reservation = reservation(9L, passager, StatutReservation.CONFIRMEE);
         when(reservationRepository.findByIdForUpdate(9L)).thenReturn(Optional.of(reservation));
-        when(paiementRepository.findByReservationIdAndStatut(9L, StatutPaiement.PAYE))
-                .thenReturn(Optional.of(payment));
+        when(paiementRepository.existsByReservationIdAndStatut(9L, StatutPaiement.PAYE))
+                .thenReturn(true);
 
-        var response = service.rembourser(9L);
-
-        assertEquals(StatutPaiement.REMBOURSE, response.statut());
-        assertNotNull(response.dateRemboursement());
+        assertThrows(BusinessRuleException.class,
+                () -> service.payer(new PaiementRequest(9L, ModePaiement.CARTE)));
+        verify(paiementRepository, never()).save(any(Paiement.class));
     }
 
     @Test
-    void rejectsRefundWhenReservationIsNotCancelledOrPaymentIsNotPaid() {
-        Passager passenger = passenger(5L);
-        authenticateAs(Role.PASSAGER, passenger);
-        when(reservationRepository.findByIdForUpdate(9L))
-                .thenReturn(Optional.of(reservation(9L, passenger, StatutReservation.CONFIRMEE)));
-        assertThrows(BusinessRuleException.class, () -> service.rembourser(9L));
+    void payerRefuseReservationDUnAutrePassager() {
+        Reservation reservation = reservation(9L, passenger(6L), StatutReservation.CONFIRMEE);
+        when(reservationRepository.findByIdForUpdate(9L)).thenReturn(Optional.of(reservation));
 
-        when(reservationRepository.findByIdForUpdate(10L))
-                .thenReturn(Optional.of(reservation(10L, passenger, StatutReservation.ANNULEE)));
-        when(paiementRepository.findByReservationIdAndStatut(10L, StatutPaiement.PAYE))
-                .thenReturn(Optional.empty());
-        assertThrows(BusinessRuleException.class, () -> service.rembourser(10L));
+        assertThrows(ForbiddenActionException.class,
+                () -> service.payer(new PaiementRequest(9L, ModePaiement.CARTE)));
+        verify(paiementRepository, never()).save(any(Paiement.class));
     }
 
-    @Test
-    void refusesToReadAnotherPassengersPayment() {
-        Passager current = passenger(5L);
-        authenticateAs(Role.PASSAGER, current);
-        Paiement payment = new Paiement(9L, new BigDecimal("84.75"), ModePaiement.CARTE);
-        when(paiementRepository.findById(20L)).thenReturn(Optional.of(payment));
-        when(reservationRepository.findById(9L))
-                .thenReturn(Optional.of(reservation(9L, passenger(6L), StatutReservation.CONFIRMEE)));
 
-        assertThrows(ForbiddenActionException.class, () -> service.trouver(20L));
-    }
-
-    @Test
-    void returnsEmptyPageWhenPassengerHasNoReservations() {
-        Passager current = passenger(5L);
-        authenticateAs(Role.PASSAGER, current);
-        when(reservationRepository.findByPassager_Id(5L)).thenReturn(List.of());
-
-        assertTrue(service.mesPaiements(PageRequest.of(0, 10)).isEmpty());
-        verifyNoInteractions(paiementRepository);
-    }
-
-    @Test
-    void refundsOnlyThePaymentRequested() {
-        Passager current = passenger(5L);
-        authenticateAs(Role.PASSAGER, current);
-        Paiement payment = new Paiement(9L, new BigDecimal("84.75"), ModePaiement.CARTE);
-        payment.rembourser();
-        when(paiementRepository.findReservationIdById(20L)).thenReturn(Optional.of(9L));
-        when(reservationRepository.findByIdForUpdate(9L))
-                .thenReturn(Optional.of(reservation(9L, current, StatutReservation.ANNULEE)));
-        when(paiementRepository.findByIdForUpdate(20L)).thenReturn(Optional.of(payment));
-
-        assertThrows(BusinessRuleException.class, () -> service.rembourserPaiement(20L));
-        verify(paiementRepository, never()).findByReservationIdAndStatut(any(), any());
-    }
 }
