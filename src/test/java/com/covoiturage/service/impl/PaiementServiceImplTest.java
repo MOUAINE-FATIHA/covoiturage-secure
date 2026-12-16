@@ -132,5 +132,84 @@ class PaiementServiceImplTest {
         verify(paiementRepository, never()).save(any(Paiement.class));
     }
 
+    @Test
+    void payerRefuseConducteur() {
+        SecurityContextHolder.clearContext();
+        authenticate(Role.CONDUCTEUR, null);
+
+        assertThrows(ForbiddenActionException.class,
+                () -> service.payer(new PaiementRequest(9L, ModePaiement.CARTE)));
+        verifyNoInteractions(reservationRepository, paiementRepository);
+    }
+
+    @Test
+    void payerRefuseReservationAnnulee() {
+        Reservation reservation = reservation(9L, passager, StatutReservation.ANNULEE);
+        when(reservationRepository.findByIdForUpdate(9L)).thenReturn(Optional.of(reservation));
+
+        assertThrows(BusinessRuleException.class,
+                () -> service.payer(new PaiementRequest(9L, ModePaiement.CARTE)));
+        verify(paiementRepository, never()).save(any(Paiement.class));
+    }
+
+    @Test
+    void rembourserAcceptePaiementPayePourReservationAnnulee() {
+        Reservation reservation = reservation(9L, passager, StatutReservation.ANNULEE);
+        Paiement paiement = new Paiement(9L, new BigDecimal("84.75"), ModePaiement.CARTE);
+        when(reservationRepository.findByIdForUpdate(9L)).thenReturn(Optional.of(reservation));
+        when(paiementRepository.findByReservationIdAndStatut(9L, StatutPaiement.PAYE))
+                .thenReturn(Optional.of(paiement));
+
+        var response = service.rembourser(9L);
+
+        assertEquals(StatutPaiement.REMBOURSE, response.statut());
+        assertNotNull(response.dateRemboursement());
+    }
+
+    @Test
+    void rembourserRefuseReservationNonAnnulee() {
+        Reservation reservation = reservation(9L, passager, StatutReservation.CONFIRMEE);
+        when(reservationRepository.findByIdForUpdate(9L)).thenReturn(Optional.of(reservation));
+
+        assertThrows(BusinessRuleException.class, () -> service.rembourser(9L));
+        verify(paiementRepository, never())
+                .findByReservationIdAndStatut(any(Long.class), any(StatutPaiement.class));
+    }
+
+    @Test
+    void rembourserRefuseQuandAucunPaiementPayeExiste() {
+        Reservation reservation = reservation(9L, passager, StatutReservation.ANNULEE);
+        when(reservationRepository.findByIdForUpdate(9L)).thenReturn(Optional.of(reservation));
+        when(paiementRepository.findByReservationIdAndStatut(9L, StatutPaiement.PAYE))
+                .thenReturn(Optional.empty());
+
+        assertThrows(BusinessRuleException.class, () -> service.rembourser(9L));
+    }
+
+    @Test
+    void rembourserPaiementAcceptePaiementPaye() {
+        Reservation reservation = reservation(9L, passager, StatutReservation.ANNULEE);
+        Paiement paiement = new Paiement(9L, new BigDecimal("84.75"), ModePaiement.CARTE);
+        when(paiementRepository.findReservationIdById(20L)).thenReturn(Optional.of(9L));
+        when(reservationRepository.findByIdForUpdate(9L)).thenReturn(Optional.of(reservation));
+        when(paiementRepository.findByIdForUpdate(20L)).thenReturn(Optional.of(paiement));
+
+        var response = service.rembourserPaiement(20L);
+
+        assertEquals(StatutPaiement.REMBOURSE, response.statut());
+        assertNotNull(response.dateRemboursement());
+    }
+
+    @Test
+    void rembourserPaiementRefusePaiementDejaRembourse() {
+        Reservation reservation = reservation(9L, passager, StatutReservation.ANNULEE);
+        Paiement paiement = new Paiement(9L, new BigDecimal("84.75"), ModePaiement.CARTE);
+        paiement.rembourser();
+        when(paiementRepository.findReservationIdById(20L)).thenReturn(Optional.of(9L));
+        when(reservationRepository.findByIdForUpdate(9L)).thenReturn(Optional.of(reservation));
+        when(paiementRepository.findByIdForUpdate(20L)).thenReturn(Optional.of(paiement));
+
+        assertThrows(BusinessRuleException.class, () -> service.rembourserPaiement(20L));
+    }
 
 }
