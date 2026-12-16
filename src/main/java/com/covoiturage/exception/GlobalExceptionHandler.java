@@ -80,6 +80,8 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ApiError> handleUnreadableBody(HttpMessageNotReadableException ex, HttpServletRequest request) {
+        // Ne jamais journaliser ni renvoyer ex.getMessage() : il peut contenir une valeur envoyée par le client
+        log.warn("Unreadable request body: {}", ex.getClass().getSimpleName());
         return build(HttpStatus.BAD_REQUEST, "Invalid request body", request);
     }
 

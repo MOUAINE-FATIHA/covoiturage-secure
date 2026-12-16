@@ -1,151 +1,108 @@
 package com.covoiturage.paiement.service.impl;
 
-import com.covoiturage.dto.PaiementRequest;
-import com.covoiturage.dto.PaiementResponse;
-import com.covoiturage.entity.Passager;
-import com.covoiturage.entity.Reservation;
+import com.covoiturage.dto.ReservationResponse;
 import com.covoiturage.enums.Role;
 import com.covoiturage.enums.StatutReservation;
 import com.covoiturage.exception.BusinessRuleException;
 import com.covoiturage.exception.ForbiddenActionException;
 import com.covoiturage.exception.ResourceNotFoundException;
+import com.covoiturage.paiement.dto.PaiementRequest;
+import com.covoiturage.paiement.dto.PaiementResponse;
 import com.covoiturage.paiement.entity.Paiement;
 import com.covoiturage.paiement.enums.StatutPaiement;
+import com.covoiturage.paiement.mapper.PaiementMapper;
 import com.covoiturage.paiement.repository.PaiementRepository;
-import com.covoiturage.repository.PassagerRepository;
-import com.covoiturage.repository.ReservationRepository;
-import com.covoiturage.security.AuthenticatedUser;
-import com.covoiturage.security.SecurityUtils;
 import com.covoiturage.paiement.service.PaiementService;
-import org.springframework.stereotype.Service;
+import com.covoiturage.security.SecurityUtils;
+import com.covoiturage.service.ReservationService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.util.List;
 
 @Service
 @Transactional
 public class PaiementServiceImpl implements PaiementService {
+    private static final Logger log = LoggerFactory.getLogger(PaiementServiceImpl.class);
     private final PaiementRepository paiementRepository;
-    private final ReservationRepository reservationRepository;
-    private final PassagerRepository passagerRepository;
-
-    public PaiementServiceImpl(
-            PaiementRepository paiementRepository,
-            ReservationRepository reservationRepository,
-            PassagerRepository passagerRepository
-    ) {
+    private final ReservationService reservationService;
+    private final PaiementMapper mapper;
+    public PaiementServiceImpl( PaiementRepository paiementRepository, ReservationService reservationService, PaiementMapper mapper) {
         this.paiementRepository = paiementRepository;
-        this.reservationRepository = reservationRepository;
-        this.passagerRepository = passagerRepository;
+        this.reservationService = reservationService;
+        this.mapper = mapper;
     }
 
     @Override
     public PaiementResponse payer(PaiementRequest request) {
-        Passager passager = currentPassager();
-        Reservation reservation = reservationRepository.findByIdForUpdate(request.reservationId())
-                .orElseThrow(() -> new ResourceNotFoundException("Reservation not found"));
-        verifyOwner(reservation, passager);
-
-        if (reservation.getStatut() != StatutReservation.CONFIRMEE) {
+        requirePassager();
+        ReservationResponse reservation = reservationService.findById(request.reservationId());
+        if (reservation.statut() != StatutReservation.CONFIRMEE) {
             throw new BusinessRuleException("Only a confirmed reservation can be paid");
         }
-        if (paiementRepository.existsByReservationIdAndStatut(
-                reservation.getId(), StatutPaiement.PAYE)) {
+        if (paiementRepository.existsByReservationIdAndStatut(reservation.id(), StatutPaiement.PAYE)) {
             throw new BusinessRuleException("Reservation has already been paid");
         }
 
-        Paiement paiement = new Paiement(
-                reservation.getId(),
-                reservation.getMontantTotal(),
-                request.mode()
-        );
-        return toResponse(paiementRepository.save(paiement));
-    }
-
-    @Override
-    public PaiementResponse rembourser(Long reservationId) {
-        Passager passager = currentPassager();
-        Reservation reservation = reservationRepository.findByIdForUpdate(reservationId)
-                .orElseThrow(() -> new ResourceNotFoundException("Reservation not found"));
-        verifyOwner(reservation, passager);
-
-        if (reservation.getStatut() != StatutReservation.ANNULEE) {
-            throw new BusinessRuleException("Only a cancelled reservation can be refunded");
+        Paiement saved;
+        try {
+            saved = paiementRepository.saveAndFlush(mapper.toEntity(request, reservation.montantTotal()));
+        } catch (DataIntegrityViolationException ex) {
+            // deux paiements simultanés : l'index unique partiel refuse le second
+            throw new BusinessRuleException("la reservation est deja payee");
         }
-
-        Paiement paiement = paiementRepository
-                .findByReservationIdAndStatut(reservationId, StatutPaiement.PAYE)
-                .orElseThrow(() -> new BusinessRuleException("No paid payment exists for this reservation"));
-        paiement.rembourser();
-        return toResponse(paiement);
+        log.info("Payment {} created for reservation {} (mode {})",
+                saved.getId(), saved.getReservationId(), saved.getMode());
+        return mapper.toResponse(saved);
     }
 
     @Override
     @Transactional(readOnly = true)
     public PaiementResponse trouver(Long id) {
-        Passager passager = currentPassager();
+        requirePassager();
         Paiement paiement = paiementRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Paiement introuvable"));
-        Reservation reservation = reservationRepository.findById(paiement.getReservationId())
-                .orElseThrow(() -> new ResourceNotFoundException("Reservation not found"));
-        verifyOwner(reservation, passager);
-        return toResponse(paiement);
+        reservationService.findById(paiement.getReservationId());
+        return mapper.toResponse(paiement);
     }
 
     @Override
     @Transactional(readOnly = true)
     public Page<PaiementResponse> mesPaiements(Pageable pageable) {
-        Passager passager = currentPassager();
-        List<Long> reservationIds = reservationRepository.findByPassager_Id(passager.getId())
-                .stream().map(Reservation::getId).toList();
+        requirePassager();
+        // rema: findAll() ne retourne que les réservations du passager connecté
+        List<Long> reservationIds = reservationService.findAll().stream()
+                .map(ReservationResponse::id)
+                .toList();
         if (reservationIds.isEmpty()) {
             return Page.empty(pageable);
         }
-        return paiementRepository.findByReservationIdIn(reservationIds, pageable).map(this::toResponse);
+        return paiementRepository.findByReservationIdIn(reservationIds, pageable).map(mapper::toResponse);
     }
 
     @Override
     public PaiementResponse rembourserPaiement(Long id) {
-        Passager passager = currentPassager();
+        requirePassager();
         Long reservationId = paiementRepository.findReservationIdById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Paiement introuvable"));
-        Reservation reservation = reservationRepository.findByIdForUpdate(reservationId)
-                .orElseThrow(() -> new ResourceNotFoundException("Reservation not found"));
-        verifyOwner(reservation, passager);
-        if (reservation.getStatut() != StatutReservation.ANNULEE) {
+        ReservationResponse reservation = reservationService.findById(reservationId);
+        if (reservation.statut() != StatutReservation.ANNULEE) {
             throw new BusinessRuleException("Only a cancelled reservation can be refunded");
         }
         Paiement paiement = paiementRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Paiement introuvable"));
         paiement.rembourser();
-        return toResponse(paiement);
+        log.info("Payment {} refunded for reservation {}", paiement.getId(), paiement.getReservationId());
+        return mapper.toResponse(paiement);
     }
-
-    private Passager currentPassager() {
-        AuthenticatedUser user = SecurityUtils.currentUser();
-        if (user.role() != Role.PASSAGER) {
+    private void requirePassager() {
+        if (SecurityUtils.currentUser().role() != Role.PASSAGER) {
             throw new ForbiddenActionException("Seul le passager peut effectuer cette action");
         }
-        return passagerRepository.findByUtilisateur_Id(user.id())
-                .orElseThrow(() -> new ForbiddenActionException("Profil passager introuvable pour cet utilisateur"));
-    }
-
-    private void verifyOwner(Reservation reservation, Passager passager) {
-        if (!reservation.getPassager().getId().equals(passager.getId())) {
-            throw new ForbiddenActionException("Vous ne pouvez gérer que vos propres réservations");
-        }
-    }
-
-    private PaiementResponse toResponse(Paiement paiement) {
-        return new PaiementResponse(
-                paiement.getId(),
-                paiement.getReservationId(),
-                paiement.getMontant(),
-                paiement.getMode(),
-                paiement.getStatut(),
-                paiement.getDatePaiement(),
-                paiement.getDateRemboursement()
-        );
     }
 }
