@@ -1,7 +1,7 @@
 services:
   postgres:
     image: postgres:16
-    container_name: covoiturage-db
+    container_name: covoiturage-V2
     environment:
       POSTGRES_DB: covoiturage_db
       POSTGRES_USER: postgres
