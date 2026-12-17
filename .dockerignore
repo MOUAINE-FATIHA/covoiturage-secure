@@ -1,0 +1,25 @@
+# Compilation et IDE
+target/
+.idea/
+.vscode/
+*.iml
+
+# Git et CI
+.git/
+.gitignore
+.gitattributes
+.github/
+
+# Secrets : jamais dans l'image
+.env
+.env.*
+
+# Fichiers inutiles pour construire l'image
+docs/
+postman/
+docker/
+*.md
+Dockerfile
+.dockerignore
+docker-compose*.yml
+docker-compose*.yaml
